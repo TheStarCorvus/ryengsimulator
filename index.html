@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Ryeng Wheel</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+      margin-top: 2rem;
+      background-image: url('./ryengtestbakgrunn.png');
+      background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center;
+    }
+    #wheel {
+      border: 5px solid #333;
+      border-radius: 50%;
+    }
+    #spin {
+      margin-top: 1rem;
+      padding: 0.8rem 2rem;
+      font-size: 1.2rem;
+      background-color: #2980b9;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    #result {
+      margin-top: 1rem;
+      font-size: 1.3rem;
+      color: #c0392b;
+      font-weight: bold;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin-top: 1rem;
+      display: inline-block;
+      text-align: left;
+    }
+    ul li {
+      margin: 0.3rem 0;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="wheel" width="300" height="300"></canvas>
+<button id="spin">SPIN</button>
+<div id="result"></div>
+<ul id="scoreboard"></ul>
+
+<script>
+  const sectors = [
+    { label: "08", color: "#f39c12", weight: 60 },
+    { label: "09", color: "#2980b9", weight: 20 },
+    { label: "010", color: "#27ae60", weight: 10 },
+    { label: "011", color: "#8e44ad", weight: 5 },
+    { label: "012", color: "#c0392b", weight: 5 },
+  ];
+  const scores = {};
+  sectors.forEach(s => scores[s.label] = 0);
+
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const spinBtn = document.getElementById('spin');
+  const resultDiv = document.getElementById('result');
+  const scoreboard = document.getElementById('scoreboard');
+
+  const TAU = 2 * Math.PI;
+  let ang = 0, angVel = 0, isSpinning = false, friction = 0.98;
+
+  const rand = (m, M) => Math.random() * (M - m) + m;
+
+  function drawSectors() {
+    const arc = TAU / sectors.length;
+    const radius = canvas.width / 2;
+    sectors.forEach((sec, i) => {
+      const start = i * arc;
+      ctx.beginPath();
+      ctx.fillStyle = sec.color;
+      ctx.moveTo(radius, radius);
+      ctx.arc(radius, radius, radius, start, start + arc);
+      ctx.lineTo(radius, radius);
+      ctx.fill();
+      // Text
+      ctx.save();
+      ctx.translate(radius, radius);
+      ctx.rotate(start + arc / 2);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText(sec.label, radius - 10, 10);
+      ctx.restore();
+    });
+  }
+
+  function rotateWheel() {
+    if (!isSpinning) return;
+    angVel *= friction;
+    if (angVel < 0.002) {
+      isSpinning = false;
+      determineWinner();
+      return;
+    }
+    ang += angVel;
+    ang %= TAU;
+    ctx.canvas.style.transform = `rotate(${ang - Math.PI / 2}rad)`;
+    requestAnimationFrame(rotateWheel);
+  }
+
+  function determineWinner() {
+    const arc = TAU / sectors.length;
+    const index = Math.floor((TAU - (ang % TAU)) / arc) % sectors.length;
+    const winner = sectors[index];
+    scores[winner.label]++;
+    resultDiv.textContent = `You got: ${winner.label}!`;
+    updateScoreboard();
+    spinBtn.disabled = false;
+  }
+
+  function weightedRandom(segments) {
+    const sum = segments.reduce((a, s) => a + s.weight, 0);
+    let r = Math.random() * sum, cum = 0;
+    for (let s of segments) {
+      cum += s.weight;
+      if (r <= cum) return s;
+    }
+  }
+
+  function updateScoreboard() {
+    scoreboard.innerHTML = '';
+    for (let label in scores) {
+      const li = document.createElement('li');
+      li.textContent = `${label}: ${scores[label]}`;
+      scoreboard.appendChild(li);
+    }
+  }
+
+  spinBtn.addEventListener('click', () => {
+    if (isSpinning) return;
+    isSpinning = true;
+    resultDiv.textContent = "";
+    spinBtn.disabled = true;
+    // determine winner ahead so we can adjust velocity/feel
+    const picked = weightedRandom(sectors);
+    const pickedIndex = sectors.findIndex(s => s.label === picked.label);
+    const arc = TAU / sectors.length;
+    const targetAngle = pickedIndex * arc + arc / 2;
+    // set initial velocity so it lands near target after deceleration
+    angVel = 0.5 + Math.random() * 0.5;
+    requestAnimationFrame(rotateWheel);
+  });
+
+  drawSectors();
+  updateScoreboard();
+</script>
+
+</body>
+</html>
